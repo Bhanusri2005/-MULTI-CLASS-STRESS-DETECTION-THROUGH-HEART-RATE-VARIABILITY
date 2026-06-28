@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HRV Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  display: flex;
+  height: 100vh;
+  background: linear-gradient(135deg, #020617, #0f172a);
+  color: #e5e7eb;
+}
+
+/* ---------- SIDEBAR ---------- */
+.sidebar {
+  width: 260px;
+  background: #020617;
+  padding: 25px;
+}
+
+.sidebar h2 {
+  color: #38bdf8;
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.sidebar button {
+  width: 100%;
+  padding: 14px;
+  margin-bottom: 15px;
+  background: #1e293b;
+  border: none;
+  color: #e5e7eb;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.sidebar button:hover {
+  background: #334155;
+}
+
+/* ---------- MAIN ---------- */
+.main {
+  flex: 1;
+  padding: 40px;
+  overflow-y: auto;
+}
+
+.section {
+  display: none;
+}
+
+.section.active {
+  display: block;
+}
+
+/* ---------- CARD ---------- */
+.card {
+  background: #1e293b;
+  padding: 25px;
+  border-radius: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 8px;
+  border: none;
+}
+
+button.action {
+  width: 100%;
+  padding: 14px;
+  background: #38bdf8;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 15px;
+}
+
+button.action:hover {
+  background: #0ea5e9;
+}
+
+.result {
+  margin-top: 15px;
+  font-size: 18px;
+  color: #22c55e;
+  white-space: pre-line;
+}
+
+/* ---------- VISUAL ---------- */
+.chart-box {
+  width: 100%;
+  max-width: 800px;
+  background: #1e293b;
+  padding: 25px;
+  border-radius: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <h2>HRV Dashboard</h2>
+  <button onclick="showSection('analysis')">HRV Stress Analysis</button>
+  <button onclick="showSection('visual')">Visualization</button>
+  <button onclick="showSection('recommend')">Recommendations</button>
+  <button onclick="showSection('insights')">Stress Insights</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- ANALYSIS -->
+<div id="analysis" class="section active">
+  <h2>Form Based Stress Detection</h2><br>
+
+  <div class="grid">
+
+    <!-- FORM -->
+    <div class="card">
+      <h3>Manual HRV Input</h3>
+
+      <input id="rmssd" placeholder="RMSSD">
+      <input id="sdnn" placeholder="SDNN">
+      <input id="lfhf" placeholder="LF/HF Ratio">
+      <input id="meanrr" placeholder="Mean RR">
+      <input id="pnn50" placeholder="pNN50">
+
+      <button class="action" onclick="analyzeStress()">Analyze Stress</button>
+
+      <div class="result" id="result"></div>
+      <p id="recommendation"></p>
+    </div>
+
+    <!-- FILE -->
+    <div class="card">
+      <h3>File Based HRV Input</h3>
+      <input type="file" accept=".csv" onchange="loadFile()">
+      <p style="margin-top:10px;font-size:14px;">
+        Upload HRV CSV from wearable device (demo).
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<!-- VISUALIZATION -->
+<div id="visual" class="section">
+  <h2>HRV Feature Visualization</h2><br>
+  <div class="chart-box">
+    <canvas id="stressChart"></canvas>
+  </div>
+</div>
+
+<!-- RECOMMENDATIONS -->
+<div id="recommend" class="section">
+  <h2>Stress Management Recommendations</h2><br>
+  <div class="card">
+    <ul>
+      <li>🧘 Deep breathing & meditation</li>
+      <li>🚶 Light physical activity</li>
+      <li>😴 Proper sleep routine</li>
+      <li>📵 Reduce screen exposure</li>
+    </ul>
+  </div>
+</div>
+
+<!-- STRESS INSIGHTS -->
+<div id="insights" class="section">
+  <h2>Stress Insights</h2><br>
+  <div class="card">
+    <p><b>Low Stress:</b> High RMSSD & SDNN indicate strong parasympathetic activity.</p><br>
+    <p><b>Moderate Stress:</b> Balanced HRV values suggest temporary mental or physical load.</p><br>
+    <p><b>High Stress:</b> Low RMSSD, low pNN50, and high LF/HF ratio indicate sympathetic dominance.</p><br>
+    <p>This interpretability helps explain why the model predicted the stress level.</p>
+  </div>
+</div>
+
+</div>
+
+<script>
+let chart;
+
+function showSection(id) {
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function analyzeStress() {
+  fetch("http://127.0.0.1:5000/predict", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      rmssd: rmssd.value,
+      sdnn: sdnn.value,
+      lf_hf: lfhf.value,
+      mean_rr: meanrr.value,
+      pnn50: pnn50.value
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    result.innerText = "Stress Level: " + data.stress_level;
+
+    if (data.stress_level === "Low") {
+      recommendation.innerText =
+        "You are relaxed and experiencing low stress levels.\n" +
+        "Your HRV values indicate good autonomic balance and recovery.\n" +
+        "Maintain healthy routines such as regular exercise, proper hydration,\n" +
+        "balanced nutrition, and quality sleep to sustain this state.\n" +
+        "Continue stress-preventive habits to ensure long-term well-being.";
+    }
+    else if (data.stress_level === "Moderate") {
+      recommendation.innerText =
+        "Moderate stress detected.\n" +
+        "Your HRV values suggest temporary mental or physical load.\n" +
+        "Consider short breaks, breathing exercises, light physical activity,\n" +
+        "and adequate rest to prevent escalation of stress levels.";
+    }
+    else {
+      recommendation.innerText =
+        "High stress detected.\n" +
+        "Your HRV values indicate sympathetic nervous system dominance.\n" +
+        "Immediate relaxation techniques such as deep breathing,\n" +
+        "meditation, reduced screen time, and rest are strongly recommended.\n" +
+        "If stress persists, consider professional guidance.";
+    }
+
+    updateChart([
+      rmssd.value,
+      sdnn.value,
+      lfhf.value,
+      meanrr.value,
+      pnn50.value
+    ]);
+  });
+}
+
+function loadFile() {
+  alert("CSV uploaded successfully (demo)");
+}
+
+function updateChart(values) {
+  showSection("visual");
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(stressChart, {
+    type: "bar",
+    data: {
+      labels: ["RMSSD", "SDNN", "LF/HF", "Mean RR", "pNN50"],
+      datasets: [{
+        label: "HRV Values",
+        data: values,
+        backgroundColor: "#38bdf8"
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+</script>
+
+</body>
+</html>
